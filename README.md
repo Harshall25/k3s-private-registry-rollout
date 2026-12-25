@@ -6,6 +6,14 @@ The project covers the full release cycle: ship v1, roll out v2, roll back, then
 
 ![Architecture: docker push to a local registry, k3s pulls the image, two orders-api pods sit behind a NodePort service on port 30080](docs/architecture.png)
 
+How it plays out during your `v1` → `v2` rollout:
+
+1. Start: 2 pods running `v1`.
+2. Surge: K8s starts 1 new `v2` pod (now 3 pods total).
+3. Wait: K8s waits until the new `v2` pod passes its `readinessProbe`.
+4. Swap: Once `v2` is healthy, K8s kills 1 old `v1` pod (back to 2 pods: 1 `v1`, 1 `v2`).
+5. Repeat steps 2–4 for the second pod until both are `v2`.
+
 ## How it works
 
 1. `docker build` packages `server.js` into an image tagged `localhost:5000/orders-api`.
