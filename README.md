@@ -29,6 +29,7 @@ Three settings in `deployment.yaml` protect availability during a release:
 | `Dockerfile` | Builds the app on `node:20-alpine` |
 | `deployment.yaml` | Deployment and NodePort Service |
 | `registries.yaml` | k3s mirror configuration for the local registry |
+| `docs/future-work.md` | Detailed steps for planned improvements |
 
 ## Setup
 
@@ -172,6 +173,52 @@ orders-api-576b9c5cb7-zv78c   1/1     Running   0          118s
 
 The pod names match the earlier output, which shows that the original pods were never replaced.
 
+## Command reference
+
+The main commands used in this project, grouped by task.
+
+### Cluster
+
+| Command | What it does |
+| --- | --- |
+| `systemctl is-system-running` | Checks that systemd is running in WSL2 |
+| `kubectl get nodes` | Shows whether the node is ready |
+| `sudo systemctl restart k3s` | Restarts k3s, for example after changing `registries.yaml` |
+
+### Images and registry
+
+| Command | What it does |
+| --- | --- |
+| `docker build -t localhost:5000/orders-api:v1 .` | Builds and tags an image |
+| `docker push localhost:5000/orders-api:v1` | Pushes the image to the local registry |
+| `curl http://localhost:5000/v2/_catalog` | Lists the repositories in the registry |
+| `docker context use default` | Switches the Docker CLI from Docker Desktop to the local engine |
+
+### Deploy and update
+
+| Command | What it does |
+| --- | --- |
+| `kubectl apply -f deployment.yaml` | Creates or updates the Deployment and Service |
+| `kubectl set image deployment/orders-api orders-api=localhost:5000/orders-api:v2` | Changes the image and starts a rollout |
+| `kubectl set env deployment/orders-api APP_VERSION=v2` | Changes an environment variable and starts a rollout |
+| `kubectl rollout status deployment/orders-api` | Waits for the rollout and shows its progress |
+
+### Roll back
+
+| Command | What it does |
+| --- | --- |
+| `kubectl rollout history deployment/orders-api` | Lists the saved revisions |
+| `kubectl rollout undo deployment/orders-api` | Returns to the previous revision |
+| `kubectl rollout undo deployment/orders-api --to-revision=1` | Returns to a specific revision |
+
+### Inspect
+
+| Command | What it does |
+| --- | --- |
+| `kubectl get pods` | Shows pod status, restarts and age |
+| `kubectl describe pod -l app=orders-api` | Shows pod details and events |
+| `curl http://localhost:30080` | Calls the app through the NodePort Service |
+
 ## Troubleshooting
 
 | Problem | Fix |
@@ -185,7 +232,11 @@ The pod names match the earlier output, which shows that the original pods were 
 
 - The cluster has one node, so it does not survive a machine failure.
 - Availability was checked through pod status and single requests, not under sustained load.
-- `server.js` does not handle `SIGTERM`, so requests in progress can be cut off when a pod stops. Graceful shutdown is the next improvement to make.
+- `server.js` does not handle `SIGTERM`, so requests in progress can be cut off when a pod stops.
+
+## Future work
+
+[Future work](docs/future-work.md) has step-by-step plans for the next improvements: graceful shutdown and resource limits, one-command releases with automatic rollback, autoscaling, Redis, metrics, and image security.
 
 ## Clean up
 
